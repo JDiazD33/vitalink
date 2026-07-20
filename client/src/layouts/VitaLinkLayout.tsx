@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useLocation } from "wouter";
 import { Bell, Menu, LogOut, Settings } from "lucide-react";
@@ -7,7 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 
 interface VitaLinkLayoutProps {
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 export default function VitaLinkLayout({ children }: VitaLinkLayoutProps) {

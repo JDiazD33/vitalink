@@ -1,4 +1,4 @@
-import { eq, desc, and, gte, lte, sql } from "drizzle-orm";
+import { asc, eq, desc, and, gte, lte, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser,
@@ -16,20 +16,38 @@ import {
 import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
+let _dbConnFailed = false;
 
 /**
  * Lazily create the drizzle instance so local tooling can run without a DB.
+ * Reattempts connection if a previous attempt failed (e.g. DATABASE_URL was
+ * not yet available on the first call, or the DB was unreachable).
  */
 export async function getDb() {
-  if (!_db && process.env.DATABASE_URL) {
-    try {
-      _db = drizzle(process.env.DATABASE_URL);
-    } catch (error) {
-      console.warn("[Database] Failed to connect:", error);
-      _db = null;
-    }
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    return null;
+  }
+  if (_db && !_dbConnFailed) {
+    return _db;
+  }
+  try {
+    _db = drizzle(url);
+    _dbConnFailed = false;
+  } catch (error) {
+    console.warn("[Database] Failed to connect:", error);
+    _db = null;
+    _dbConnFailed = true;
   }
   return _db;
+}
+
+/**
+ * Reset the cached connection so the next getDb() call re-tries.
+ */
+export function resetDbConnection() {
+  _db = null;
+  _dbConnFailed = false;
 }
 
 /**
@@ -81,9 +99,9 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       values.lastSignedIn = new Date();
     }
 
-    if (Object.keys(updateSet).length === 0) {
-      updateSet.lastSignedIn = new Date();
-    }
+    // Always bump lastSignedIn on duplicate update so a re-login is reflected
+    // even when no other fields changed (avoids empty updateSet edge case).
+    updateSet.lastSignedIn = new Date();
 
     await db.insert(users).values(values).onDuplicateKeyUpdate({
       set: updateSet,
@@ -160,6 +178,54 @@ export async function getAllPatients(limit = 50, offset = 0) {
     .orderBy(desc(patients.arrivalTime))
     .limit(limit)
     .offset(offset);
+}
+
+export type PatientFilter = {
+  field: "triageLevel" | "status";
+  value: string;
+};
+
+export async function getPatientsPage(opts: {
+  limit: number;
+  offset: number;
+  filters?: PatientFilter[];
+}) {
+  const db = await getDb();
+  if (!db) return [];
+
+  const where = buildPatientFilter(opts.filters ?? []);
+  const baseQuery = db
+    .select()
+    .from(patients)
+    .orderBy(desc(patients.arrivalTime))
+    .limit(opts.limit)
+    .offset(opts.offset);
+
+  return where
+    ? await baseQuery.where(where)
+    : await baseQuery;
+}
+
+export async function countPatients(filters: PatientFilter[] = []) {
+  const db = await getDb();
+  if (!db) return 0;
+
+  const where = buildPatientFilter(filters);
+  const result = await db
+    .select({ total: sql`COUNT(*)` })
+    .from(patients)
+    .where(where ?? sql`1=1`);
+  return Number(result[0]?.total ?? 0);
+}
+
+function buildPatientFilter(filters: PatientFilter[]) {
+  if (filters.length === 0) return undefined;
+  const conds = filters.map((f) =>
+    f.field === "triageLevel"
+      ? eq(patients.triageLevel, f.value as any)
+      : eq(patients.status, f.value as any)
+  );
+  return conds.length === 1 ? conds[0] : and(...conds);
 }
 
 export async function updatePatient(id: number, data: any) {
@@ -443,6 +509,3 @@ export async function getTriageLevelDistribution() {
     .from(patients)
     .groupBy(patients.triageLevel);
 }
-
-// Import asc for proper ordering
-import { asc } from "drizzle-orm";

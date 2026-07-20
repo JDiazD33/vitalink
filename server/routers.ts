@@ -53,20 +53,20 @@ export const appRouter = router({
         status: z.string().optional(),
       })
     ).query(async ({ input }) => {
-      const allPatients = await db.getAllPatients(input.limit + input.offset);
-      let filtered = allPatients;
+      const conditions: Array<{ field: "triageLevel" | "status"; value: string }> = [];
+      if (input.triageLevel) conditions.push({ field: "triageLevel", value: input.triageLevel });
+      if (input.status) conditions.push({ field: "status", value: input.status });
 
-      if (input.triageLevel) {
-        filtered = filtered.filter((p) => p.triageLevel === input.triageLevel);
-      }
-      if (input.status) {
-        filtered = filtered.filter((p) => p.status === input.status);
-      }
+      const [data, total] = await Promise.all([
+        db.getPatientsPage({
+          limit: input.limit,
+          offset: input.offset,
+          filters: conditions,
+        }),
+        db.countPatients(conditions),
+      ]);
 
-      return {
-        data: filtered.slice(input.offset, input.offset + input.limit),
-        total: filtered.length,
-      };
+      return { data, total };
     }),
 
     getById: doctorProcedure.input(z.number()).query(async ({ input }) => {

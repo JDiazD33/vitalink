@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { trpc } from "@/lib/trpc";
 import VitaLinkLayout from "@/layouts/VitaLinkLayout";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import type { CameraStatus, CameraEvent } from "@shared/types";
 
-const CAMERA_IDS = ["camera_1", "camera_2", "camera_3", "camera_4"];
+const CAMERA_IDS = ["camera_1", "camera_2", "camera_3", "camera_4"] as const;
+type CameraId = (typeof CAMERA_IDS)[number];
 
 const EVENT_TYPES = {
   fall: { label: "Caída", icon: "🚨", color: "red" },
@@ -15,10 +17,14 @@ const EVENT_TYPES = {
   unconsciousness: { label: "Inconsciencia", icon: "😴", color: "red" },
   movement: { label: "Movimiento", icon: "🚶", color: "green" },
   normal: { label: "Normal", icon: "✅", color: "green" },
-};
+} as const;
+
+const EVENT_TYPE_KEYS = Object.keys(EVENT_TYPES) as Array<keyof typeof EVENT_TYPES>;
+const SEVERITIES = ["low", "medium", "high", "critical"] as const;
+type Severity = (typeof SEVERITIES)[number];
 
 export default function Cameras() {
-  const [cameraStates, setCameraStates] = useState<Record<string, any>>({});
+  const [cameraStates, setCameraStates] = useState<Partial<Record<CameraId, CameraStatus>>>({});
   const [selectedCamera, setSelectedCamera] = useState<string | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
 
@@ -43,9 +49,9 @@ export default function Cameras() {
   // Initialize camera states
   useEffect(() => {
     if (cameraStatus) {
-      const states: Record<string, any> = {};
-      cameraStatus.forEach((cam: any) => {
-        states[cam.cameraId] = cam;
+      const states: Partial<Record<CameraId, CameraStatus>> = {};
+      cameraStatus.forEach((cam) => {
+        states[cam.cameraId as CameraId] = cam;
       });
       setCameraStates(states);
     }
@@ -57,15 +63,12 @@ export default function Cameras() {
 
     const interval = setInterval(() => {
       const randomCamera = CAMERA_IDS[Math.floor(Math.random() * CAMERA_IDS.length)];
-      const eventTypes = ["fall", "immobility", "eye_closure", "unconsciousness", "movement", "normal"];
-      const randomEvent = eventTypes[Math.floor(Math.random() * eventTypes.length)];
-      const severity = ["low", "medium", "high", "critical"][
-        Math.floor(Math.random() * 4)
-      ] as any;
+      const randomEvent = EVENT_TYPE_KEYS[Math.floor(Math.random() * EVENT_TYPE_KEYS.length)];
+      const severity: Severity = SEVERITIES[Math.floor(Math.random() * SEVERITIES.length)];
 
       createEventMutation.mutate({
         cameraId: randomCamera,
-        eventType: randomEvent as any,
+        eventType: randomEvent,
         severity,
         personDetected: Math.floor(Math.random() * 3) + 1,
         confidence: Math.random() * 0.3 + 0.7,
@@ -76,12 +79,12 @@ export default function Cameras() {
   }, [isSimulating]);
 
   const handleSimulateEvent = (cameraId: string) => {
-    const eventTypes = ["fall", "immobility", "eye_closure", "unconsciousness"];
+    const eventTypes: Array<keyof typeof EVENT_TYPES> = ["fall", "immobility", "eye_closure", "unconsciousness"];
     const randomEvent = eventTypes[Math.floor(Math.random() * eventTypes.length)];
 
     createEventMutation.mutate({
       cameraId,
-      eventType: randomEvent as any,
+      eventType: randomEvent,
       severity: "critical",
       personDetected: 1,
       confidence: 0.95,
@@ -211,14 +214,14 @@ export default function Cameras() {
           <h2 className="text-lg font-semibold mb-4">Eventos Recientes</h2>
 
           <div className="space-y-3 max-h-96 overflow-y-auto">
-            {(recentEvents || []).map((event: any, idx: number) => {
+            {(recentEvents ?? []).map((event: CameraEvent) => {
               const eventInfo =
                 EVENT_TYPES[event.eventType as keyof typeof EVENT_TYPES] ||
                 EVENT_TYPES.normal;
 
               return (
                 <div
-                  key={idx}
+                  key={event.id}
                   className={`p-4 rounded-lg border-l-4 ${
                     event.severity === "critical"
                       ? "bg-red-50 border-red-400"

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import VitaLinkLayout from "@/layouts/VitaLinkLayout";
 import { Card } from "@/components/ui/card";
@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
+import type { Alert } from "@shared/types";
 
 const ALERT_TYPES = {
   critical: {
@@ -29,7 +30,9 @@ const ALERT_TYPES = {
     bgColor: "bg-blue-50",
     borderColor: "border-blue-200",
   },
-};
+} as const;
+
+type AlertType = keyof typeof ALERT_TYPES;
 
 const EVENT_TYPES = {
   fall: "Caída detectada",
@@ -40,11 +43,11 @@ const EVENT_TYPES = {
   max_wait_time: "Tiempo máximo de espera",
   vital_abnormal: "Signo vital anormal",
   other: "Otro evento",
-};
+} as const;
 
 export default function Alerts() {
-  const [selectedAlert, setSelectedAlert] = useState<any>(null);
-  const [filter, setFilter] = useState<"all" | "critical" | "warning" | "info">("all");
+  const [selectedAlert, setSelectedAlert] = useState<Alert | null>(null);
+  const [filter, setFilter] = useState<"all" | AlertType>("all");
 
   // Fetch alerts
   const { data: alerts, refetch } = trpc.alerts.getUnread.useQuery();
@@ -72,17 +75,17 @@ export default function Alerts() {
   };
 
   // Filter alerts
-  const filteredAlerts = (alerts || []).filter((alert: any) => {
+  const filteredAlerts = (alerts ?? []).filter((alert) => {
     if (filter === "all") return true;
     return alert.type === filter;
   });
 
   // Group by type
   const alertsByType = {
-    critical: filteredAlerts.filter((a: any) => a.type === "critical"),
-    warning: filteredAlerts.filter((a: any) => a.type === "warning"),
-    info: filteredAlerts.filter((a: any) => a.type === "info"),
-  };
+    critical: filteredAlerts.filter((a) => a.type === "critical"),
+    warning: filteredAlerts.filter((a) => a.type === "warning"),
+    info: filteredAlerts.filter((a) => a.type === "info"),
+  } satisfies Record<AlertType, Alert[]>;
 
   return (
     <VitaLinkLayout>
@@ -119,7 +122,7 @@ export default function Alerts() {
 
         {/* Alerts List */}
         <Card className="p-6">
-          <Tabs defaultValue="all" onValueChange={(v) => setFilter(v as any)}>
+            <Tabs defaultValue="all" onValueChange={(v) => setFilter(v as "all" | AlertType)}>
             <TabsList className="mb-6">
               <TabsTrigger value="all">Todas ({alerts?.length || 0})</TabsTrigger>
               <TabsTrigger value="critical">
@@ -143,12 +146,12 @@ export default function Alerts() {
                   <p className="text-slate-600">
                     {filter === "all"
                       ? "Todos los sistemas están funcionando correctamente"
-                      : `No hay alertas de tipo ${ALERT_TYPES[filter as keyof typeof ALERT_TYPES].label.toLowerCase()}`}
+                      : `No hay alertas de tipo ${ALERT_TYPES[filter as AlertType].label.toLowerCase()}`}
                   </p>
                 </div>
               ) : (
-                filteredAlerts.map((alert: any) => {
-                  const typeInfo = ALERT_TYPES[alert.type as keyof typeof ALERT_TYPES];
+                filteredAlerts.map((alert) => {
+                  const typeInfo = ALERT_TYPES[alert.type as AlertType];
                   const eventLabel =
                     EVENT_TYPES[alert.eventType as keyof typeof EVENT_TYPES] ||
                     alert.eventType;

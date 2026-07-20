@@ -1,25 +1,18 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import VitaLinkLayout from "@/layouts/VitaLinkLayout";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
-  BarChart,
-  Bar,
   PieChart,
   Pie,
   Cell,
-  XAxis,
-  YAxis,
-  CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from "recharts";
+import type { Patient } from "@shared/types";
 
 const TRIAGE_COLORS = {
   I: "#dc2626",
@@ -35,9 +28,18 @@ const TRIAGE_LABELS = {
   IV: "No urgencia",
 };
 
+type PatientStats = {
+  total: number | string | null;
+  waiting: number | string | null;
+  attending: number | string | null;
+  critical: number | string | null;
+};
+
+type TriageDistItem = { level: keyof typeof TRIAGE_LABELS; count: number | string };
+
 export default function Dashboard() {
   const { user } = useAuth();
-  const [selectedPatient, setSelectedPatient] = useState<any>(null);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   // Fetch data
@@ -49,9 +51,9 @@ export default function Dashboard() {
     offset: 0,
   });
 
-  const statsData = stats as any;
-  const avgWaitTimeValue = avgWaitTime as any;
-  const triageData = triageDistribution as any[];
+  const statsData = (stats ?? null) as PatientStats | null;
+  const avgWaitTimeValue = (avgWaitTime ?? 0) as number | string;
+  const triageData = (triageDistribution ?? []) as TriageDistItem[];
 
   // Mutations
   const updatePatientMutation = trpc.patients.update.useMutation({
@@ -69,11 +71,11 @@ export default function Dashboard() {
   // Filter patients (handled inline in render)
 
   // Prepare chart data
-  const chartData = triageData?.map((item: any) => ({
-    name: TRIAGE_LABELS[item.level as keyof typeof TRIAGE_LABELS],
-    value: parseInt(item.count),
+  const chartData = triageData.map((item) => ({
+    name: TRIAGE_LABELS[item.level] ?? item.level,
+    value: Number(item.count) || 0,
     level: item.level,
-  })) || [];
+  }));
 
   const handleAttendPatient = (patientId: number) => {
     updatePatientMutation.mutate({
@@ -103,7 +105,7 @@ export default function Dashboard() {
   const handleDischarge = (patientId: number) => {
     updatePatientMutation.mutate({
       id: patientId,
-      status: "discharged" as any,
+      status: "discharged",
     });
   };
 
@@ -137,7 +139,7 @@ export default function Dashboard() {
               Tiempo Promedio
             </div>
             <div className="text-4xl font-bold text-orange-600 mt-2">
-              {Math.round((avgWaitTimeValue as any) || 0)} min
+              {Math.round(Number(avgWaitTimeValue) || 0)} min
             </div>
             <div className="text-xs text-orange-600 mt-2">Tiempo de espera</div>
           </Card>
@@ -167,10 +169,10 @@ export default function Dashboard() {
                   fill="#8884d8"
                   dataKey="value"
                 >
-                  {chartData.map((entry: any) => (
+                  {chartData.map((entry) => (
                     <Cell
                       key={`cell-${entry.level}`}
-                      fill={TRIAGE_COLORS[entry.level as keyof typeof TRIAGE_COLORS]}
+                      fill={TRIAGE_COLORS[entry.level]}
                     />
                   ))}
                 </Pie>
@@ -226,7 +228,7 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {(patientsList?.data || []).map((patient: any) => {
+                {(patientsList?.data ?? []).map((patient) => {
                   if (
                     !patient.firstName.toLowerCase().includes(searchTerm.toLowerCase()) &&
                     !patient.lastName.toLowerCase().includes(searchTerm.toLowerCase()) &&

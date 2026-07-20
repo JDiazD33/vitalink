@@ -21,15 +21,28 @@ import {
 } from "@/components/ui/sidebar";
 import { startLogin } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
-import { LayoutDashboard, LogOut, PanelLeft, Users } from "lucide-react";
+import { AlertTriangle, Bell, Camera, LayoutDashboard, LogOut, PanelLeft, Stethoscope, Users } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayoutSkeleton } from './DashboardLayoutSkeleton';
 import { Button } from "./ui/button";
+import type { LucideIcon } from "lucide-react";
 
-const menuItems = [
-  { icon: LayoutDashboard, label: "Page 1", path: "/" },
-  { icon: Users, label: "Page 2", path: "/some-path" },
+type NavItem = {
+  icon: LucideIcon;
+  label: string;
+  path: string;
+  roles: Array<"admin" | "doctor" | "kiosk" | "camera_1" | "camera_2" | "camera_3" | "camera_4">;
+};
+
+const NAV_ITEMS: NavItem[] = [
+  { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard", roles: ["admin", "doctor"] },
+  { icon: Users, label: "Pacientes", path: "/patients", roles: ["admin", "doctor"] },
+  { icon: Camera, label: "Cámaras", path: "/cameras", roles: ["admin", "doctor"] },
+  { icon: Stethoscope, label: "Médicos", path: "/doctors", roles: ["admin", "doctor"] },
+  { icon: Bell, label: "Alertas", path: "/alerts", roles: ["admin", "doctor"] },
+  { icon: AlertTriangle, label: "Autoadmisión", path: "/kiosk", roles: ["kiosk"] },
+  { icon: Camera, label: "Monitoreo", path: "/camera-monitor", roles: ["camera_1", "camera_2", "camera_3", "camera_4"] },
 ];
 
 const SIDEBAR_WIDTH_KEY = "sidebar-width";
@@ -110,6 +123,9 @@ function DashboardLayoutContent({
   const isCollapsed = state === "collapsed";
   const [isResizing, setIsResizing] = useState(false);
   const sidebarRef = useRef<HTMLDivElement>(null);
+  const menuItems = NAV_ITEMS.filter((item) =>
+    user?.role ? item.roles.includes(user.role as NavItem["roles"][number]) : false
+  );
   const activeMenuItem = menuItems.find(item => item.path === location);
   const isMobile = useIsMobile();
 

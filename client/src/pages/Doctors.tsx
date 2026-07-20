@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import VitaLinkLayout from "@/layouts/VitaLinkLayout";
 import { Card } from "@/components/ui/card";

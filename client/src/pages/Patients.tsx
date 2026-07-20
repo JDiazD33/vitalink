@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import VitaLinkLayout from "@/layouts/VitaLinkLayout";
 import { Card } from "@/components/ui/card";
@@ -98,7 +98,7 @@ export default function Patients() {
   };
 
   // Filter patients
-  const filteredPatients = (patientsList?.data || []).filter((p: any) => {
+  const filteredPatients = (patientsList?.data ?? []).filter((p) => {
     const matchesSearch =
       p.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -170,7 +170,7 @@ export default function Patients() {
                 </tr>
               </thead>
               <tbody>
-                {filteredPatients.map((patient: any) => (
+                {filteredPatients.map((patient) => (
                   <tr key={patient.id} className="border-b hover:bg-slate-50">
                     <td className="px-6 py-4 font-medium">
                       {patient.firstName} {patient.lastName}
